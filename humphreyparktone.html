@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Humphrey Emmanuel Park Transmutation</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/addons/p5.sound.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
+        
+        :root {
+            --font-main: "Inter", sans-serif;
+            --bg: #ffffff; 
+            --accent: #064e3b; 
+        }
+
+        body { 
+            margin: 0; 
+            background: var(--bg); 
+            color: var(--accent); 
+            overflow: hidden; 
+            font-family: var(--font-main);
+            display: flex;
+        }
+        
+        canvas { display: block; }
+
+        #canvas-container {
+            flex-grow: 1;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg);
+            position: relative;
+            transition: width 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+        }
+
+        .controls-panel {
+            width: 320px;
+            height: 100vh;
+            background: var(--bg);
+            border-left: 1px solid rgba(6, 78, 59, 0.1);
+            padding: 30px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            position: absolute;
+            right: -320px;
+            transition: right 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+        }
+
+        .controls-panel.visible {
+            right: 0;
+        }
+
+        .band-card { 
+            margin-bottom: 24px; 
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(6, 78, 59, 0.05);
+        }
+
+        .control-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 12px;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            margin: 8px 0;
+            cursor: pointer;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 1px;
+            background: rgba(6, 78, 59, 0.2);
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 14px;
+            width: 14px;
+            border-radius: 50%; 
+            background: var(--accent);
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            border: 1px solid var(--bg);
+        }
+
+        #init-audio-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            text-align: center;
+        }
+
+        .btn-init {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            padding: 12px 24px;
+            background: var(--accent);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            transition: opacity 0.3s;
+        }
+
+        .top-nav {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 150;
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .nav-item {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+        }
+
+        .nav-item:hover { opacity: 0.6; }
+
+        .symbol-btn { font-size: 16px; width: 20px; height: 20px; }
+
+        #about-popup {
+            position: absolute;
+            top: -500px; 
+            left: 20px;
+            width: 280px;
+            background: #fff;
+            border: 1px solid rgba(6, 78, 59, 0.1);
+            padding: 20px;
+            z-index: 140;
+            transition: top 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #about-popup.open { top: 60px; }
+
+        .label-group { 
+            display: flex; 
+            justify-content: space-between; 
+            font-size: 11px; 
+            color: var(--accent); 
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        .section-header {
+            font-size: 9px; 
+            opacity: 0.7;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent);
+        }
+
+        #status-msg {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 700;
+            color: var(--accent);
+            opacity: 0.5;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #recording-indicator {
+            display: none;
+            width: 6px;
+            height: 6px;
+            background: #ef4444;
+            border-radius: 50%;
+            margin-left: 6px;
+            animation: pulse 1s infinite;
+        }
+    </style>
+</head>
+<body onmousemove="handleMouseMove()">
+
+    <div id="canvas-container">
+        <div class="top-nav">
+            <div id="about-trigger" class="nav-item border-b border-[#064e3b] pb-0.5" onclick="toggleAbout()">About</div>
+            <div id="pause-trigger" class="nav-item symbol-btn" onclick="togglePause()">
+                <span id="pause-icon">⏸</span>
+            </div>
+            <div id="record-trigger" class="nav-item symbol-btn" onclick="toggleRecord()">
+                <span id="record-icon">●</span>
+                <div id="recording-indicator"></div>
+            </div>
+        </div>
+
+        <div id="about-popup">
+            <h2 class="text-[13px] font-bold mb-3 border-b border-[#064e3b] pb-1">Humphrey Emmanuel Park Transmutation</h2>
+            <p class="text-[11px] leading-relaxed font-medium text-[#064e3b]">
+                Visual intensity is coupled to real-time volume. Increased energy causes faster growth, more turbulent movement, and greater stroke weight, allowing the colony to breathe with the music.
+            </p>
+        </div>
+
+        <div id="init-audio-overlay">
+            <button id="mainInit" class="btn-init" onclick="startAudio()">Initialize Audio</button>
+        </div>
+        <div id="status-msg">Click Initialize to Start</div>
+    </div>
+
+    <div id="controls" class="controls-panel">
+        <h1 class="text-[14px] font-bold mb-6 border-b border-[#064e3b] pb-2 tracking-widest uppercase">Humphrey Emmanuel Park Transmutation</h1>
+        
+        <div id="band-sliders"></div>
+        
+        <div class="mt-auto pt-4 border-t border-[#064e3b]/10">
+            <div class="label-group mb-2">
+                <span class="section-header">Space Decay</span>
+                <span id="reverb-val">8.0s</span>
+            </div>
+            <input type="range" id="reverbSlider" min="1" max="15" step="0.5" value="8">
+        </div>
+    </div>
+
+    <script>
+        let mic, fft, reverb, recorder, soundFile;
+        let isStarted = false;
+        let isPaused = false;
+        let isRecording = false;
+        
+        let isPanelAvailable = false; 
+        let isPanelVisible = false;
+        let hideTimer;
+        
+        const dMajorFreqs = [
+            29.14, 32.70, 36.71, 41.20, 49.00, 58.27, 65.41, 73.42, 82.41, 98.00,
+            116.54, 130.81, 146.83, 164.81, 196.00, 233.08, 261.63, 293.66, 329.63, 392.00,
+            466.16, 523.25, 587.33, 659.25, 783.99, 932.33, 1046.50, 1174.66, 1318.51, 1567.98,
+            1864.66, 2093.00, 2349.32, 2637.02, 3135.96, 3729.31
+        ];
+
+        const notesInOrder = ["D", "E", "F#", "G", "A", "B", "C#"];
+
+        const bands = [
+            { name: "Felt", range: [20, 60], type: 'sawtooth', sens: 8.5, vol: 0.55, scaleOffset: 0, color: [4, 52, 40], zone: 'lines' },
+            { name: "Deep", range: [60, 150], type: 'sawtooth', sens: 4.5, vol: 0.35, scaleOffset: 4, color: [6, 78, 59], zone: 'lines' },
+            { name: "Center", range: [150, 600], type: 'sine', sens: 7.0, vol: 0.4, scaleOffset: 10, color: [10, 100, 75], zone: 'core' },
+            { name: "Harmony", range: [600, 3000], type: 'sine', sens: 9.0, vol: 0.3, scaleOffset: 16, color: [15, 120, 90], zone: 'perimeter' },
+            { name: "Air", range: [3000, 16000], type: 'sine', sens: 12.0, vol: 0.2, scaleOffset: 24, color: [25, 150, 120], zone: 'perimeter' }
+        ];
+
+        let oscillators = []; 
+        let spores = []; 
+
+        function toggleAbout() {
+            document.getElementById('about-popup').classList.toggle('open');
+        }
+
+        function togglePause() {
+            if (!isStarted) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                p5.prototype.getAudioContext().suspend();
+                document.getElementById('pause-icon').innerText = "▶";
+            } else {
+                p5.prototype.getAudioContext().resume();
+                document.getElementById('pause-icon').innerText = "⏸";
+            }
+        }
+
+        function toggleRecord() {
+            if (!isStarted) return;
+            if (!isRecording) {
+                recorder.record(soundFile);
+                isRecording = true;
+                document.getElementById('record-icon').innerText = "■";
+                document.getElementById('recording-indicator').style.display = "block";
+            } else {
+                recorder.stop();
+                isRecording = false;
+                document.getElementById('record-icon').innerText = "●";
+                document.getElementById('recording-indicator').style.display = "none";
+                saveSound(soundFile, `transmutation-${new Date().getTime()}.wav`);
+                soundFile = new p5.SoundFile();
+            }
+        }
+
+        function setup() {
+            const canvas = createCanvas(windowWidth, windowHeight);
+            canvas.parent('canvas-container');
+            
+            mic = new p5.AudioIn();
+            fft = new p5.FFT(0.9, 1024);
+            reverb = new p5.Reverb();
+            
+            recorder = new p5.SoundRecorder();
+            recorder.setInput(); 
+            soundFile = new p5.SoundFile();
+
+            const sliderContainer = document.getElementById('band-sliders');
+            
+            bands.forEach((band, i) => {
+                let group = { 
+                    main: null, 
+                    harmonics: [], 
+                    filter: new p5.LowPass(), 
+                    smoothEnergy: 0,
+                    currentIntensity: 0
+                };
+                group.main = new p5.Oscillator(band.type);
+                group.main.disconnect();
+                group.main.connect(group.filter);
+                group.main.amp(0);
+                
+                for(let h=0; h<2; h++) {
+                    let hOsc = new p5.Oscillator(band.type);
+                    hOsc.disconnect();
+                    hOsc.connect(group.filter);
+                    hOsc.amp(0);
+                    group.harmonics.push(hOsc);
+                }
+
+                group.filter.freq(band.range[1] * 1.8);
+                reverb.process(group.filter, 8, 2); 
+                oscillators.push(group);
+
+                const bandCard = document.createElement('div');
+                bandCard.className = 'band-card';
+                bandCard.innerHTML = `
+                    <div class="label-group mb-2">
+                        <span style="color: rgb(${band.color[0]}, ${band.color[1]}, ${band.color[2]})">${band.name}</span>
+                        <span id="note-${i}">--</span>
+                    </div>
+                    <div class="control-row">
+                        <span class="section-header">Sensitivity</span>
+                        <input type="range" id="sens-${i}" min="0" max="35" step="0.1" value="${band.sens}">
+                    </div>
+                    <div class="control-row">
+                        <span class="section-header">Volume</span>
+                        <input type="range" id="vol-${i}" min="0" max="1" step="0.01" value="${band.vol}">
+                    </div>
+                `;
+                sliderContainer.appendChild(bandCard);
+            });
+
+            document.getElementById('reverbSlider').oninput = (e) => {
+                let val = parseFloat(e.target.value);
+                reverb.set(val, 2);
+                document.getElementById('reverb-val').innerText = val.toFixed(1) + "s";
+            };
+            
+            background(255);
+        }
+
+        async function startAudio() {
+            userStartAudio().then(() => {
+                if (!isStarted) {
+                    mic.start(() => {
+                        fft.setInput(mic);
+                        oscillators.forEach(group => {
+                            group.main.start();
+                            group.harmonics.forEach(h => h.start());
+                        });
+                        isStarted = true;
+                        document.getElementById('init-audio-overlay').style.display = 'none';
+                        document.getElementById('status-msg').innerText = "System active";
+                        setTimeout(() => {
+                            isPanelAvailable = true;
+                            showPanel();
+                        }, 5000);
+                    });
+                }
+            });
+        }
+
+        function handleMouseMove() {
+            if (!isStarted || !isPanelAvailable) return;
+            clearTimeout(hideTimer);
+            if (!isPanelVisible) showPanel();
+            hideTimer = setTimeout(() => hidePanel(), 10000);
+        }
+
+        function showPanel() {
+            isPanelVisible = true;
+            document.getElementById('controls').classList.add('visible');
+            resizeCanvas(windowWidth - 320, windowHeight);
+        }
+
+        function hidePanel() {
+            isPanelVisible = false;
+            document.getElementById('controls').classList.remove('visible');
+            resizeCanvas(windowWidth, windowHeight);
+        }
+
+        class Spore {
+            constructor(x, y, color, intensity, idx) {
+                this.pos = createVector(x, y);
+                // Velocity magnitude now influenced by spawning intensity
+                this.vel = p5.Vector.random2D().mult(random(0.5, 1.5) * (1 + intensity));
+                this.life = 255;
+                this.decay = random(0.4, 1.5);
+                this.color = color;
+                this.intensity = intensity;
+                this.noiseOffset = random(1000);
+                this.idx = idx;
+            }
+
+            update(currentBandIntensity) {
+                // Update local intensity to react to real-time audio even after spawning
+                this.intensity = lerp(this.intensity, currentBandIntensity, 0.1);
+                
+                // Noise factor increases with volume/intensity
+                let turbulence = map(this.intensity, 0, 1, 0.005, 0.02);
+                let n = noise(this.pos.x * turbulence, this.pos.y * turbulence, frameCount * 0.01 + this.noiseOffset);
+                let angle = n * TWO_PI * 3;
+                
+                // Steering force increases with intensity
+                let steeringForce = map(this.intensity, 0, 1, 0.05, 0.3);
+                this.vel.add(p5.Vector.fromAngle(angle).mult(steeringForce));
+                
+                // Speed limit increases with intensity
+                this.vel.limit(1 + this.intensity * 4);
+                
+                this.pos.add(this.vel);
+                this.life -= this.decay;
+            }
+
+            draw() {
+                let alphaMult = map(this.idx, 0, 4, 0.35, 0.6);
+                stroke(this.color[0], this.color[1], this.color[2], this.life * alphaMult * (0.2 + this.intensity * 0.8));
+                
+                // Stroke weight reacts to real-time intensity
+                let weight = map(this.life, 255, 0, 1.2, 0.1) * (1 + this.intensity * 2.5);
+                strokeWeight(weight);
+                
+                point(this.pos.x, this.pos.y);
+                
+                // Mutation/Reproduction rate increases with intensity
+                let mutationChance = 0.005 + (this.intensity * 0.02);
+                if (random() < mutationChance && spores.length < 4000) {
+                    spores.push(new Spore(this.pos.x, this.pos.y, this.color, this.intensity * 0.9, this.idx));
+                }
+            }
+
+            isDead() {
+                return this.life <= 0 || this.pos.x < -50 || this.pos.x > width + 50 || this.pos.y < -50 || this.pos.y > height + 50;
+            }
+        }
+
+        function draw() {
+            push();
+            fill(255, 1.8); 
+            noStroke();
+            rect(0, 0, width, height);
+            pop();
+            
+            if (!isStarted || isPaused) return;
+            
+            fft.analyze();
+
+            bands.forEach((band, i) => {
+                let energy = fft.getEnergy(band.range[0], band.range[1]);
+                let sens = parseFloat(document.getElementById(`sens-${i}`).value);
+                let volMult = parseFloat(document.getElementById(`vol-${i}`).value);
+                
+                oscillators[i].smoothEnergy = lerp(oscillators[i].smoothEnergy, energy, 0.15);
+                
+                let ampFactor = (i === 0) ? 0.3 : 0.2;
+                let baseAmp = map(oscillators[i].smoothEnergy, 0, 255, 0, ampFactor) * (sens/10) * volMult;
+                oscillators[i].main.amp(baseAmp, 0.2);
+                
+                let noteIdx = floor(map(oscillators[i].smoothEnergy, 0, 255, 0, 6.9)); 
+                let freqIdx = constrain(band.scaleOffset + noteIdx, 0, dMajorFreqs.length - 1);
+                let fundamental = dMajorFreqs[freqIdx];
+                
+                oscillators[i].main.freq(fundamental, 0.1);
+                document.getElementById(`note-${i}`).innerText = getHarmonizedNote(freqIdx);
+
+                oscillators[i].harmonics[0].freq(fundamental * 2, 0.1); 
+                oscillators[i].harmonics[0].amp(baseAmp * 0.2, 0.2);
+                oscillators[i].harmonics[1].freq(fundamental * 3, 0.1); 
+                oscillators[i].harmonics[1].amp(baseAmp * 0.1, 0.2);
+
+                // Store current intensity for spores to reference
+                oscillators[i].currentIntensity = map(oscillators[i].smoothEnergy, 0, 255, 0, 1) * (sens/10);
+                let intensity = oscillators[i].currentIntensity;
+                
+                if (intensity > 0.2 && spores.length < 4000) {
+                    // Seed count significantly scales with intensity
+                    let seedCount = floor(intensity * 5);
+                    for(let s=0; s<seedCount; s++) {
+                        let rx, ry;
+                        
+                        if (band.zone === 'lines') {
+                            rx = random(width * 0.05, width * 0.95);
+                            let lineIdx = floor(random(1, 5));
+                            ry = (height/5) * lineIdx + random(-10 * intensity, 10 * intensity);
+                        } else if (band.zone === 'core') {
+                            rx = width/2 + random(-200 * intensity, 200 * intensity);
+                            ry = height/2 + random(-200 * intensity, 200 * intensity);
+                        } else {
+                            rx = random(width);
+                            let margin = 100 * intensity;
+                            ry = random() > 0.5 ? random(0, margin) : random(height - margin, height);
+                        }
+                        
+                        spores.push(new Spore(rx, ry, band.color, intensity, i));
+                    }
+                }
+            });
+
+            for (let i = spores.length - 1; i >= 0; i--) {
+                let bandIdx = spores[i].idx;
+                let currentBandIntensity = oscillators[bandIdx].currentIntensity;
+                
+                spores[i].update(currentBandIntensity);
+                spores[i].draw();
+                
+                if (spores[i].isDead()) {
+                    spores.splice(i, 1);
+                }
+            }
+            
+            drawGraphicScoreOverlay();
+        }
+
+        function drawGraphicScoreOverlay() {
+            push();
+            stroke(6, 78, 59, 12); 
+            strokeWeight(0.5);
+            for(let i=1; i<5; i++) {
+                let y = (height/5) * i;
+                line(40, y, width - 40, y);
+            }
+            pop();
+        }
+
+        function getHarmonizedNote(idx) {
+            let oct = floor(idx / 7);
+            let n = notesInOrder[idx % 7];
+            return `${n}${oct + 1}`;
+        }
+
+        function windowResized() {
+            resizeCanvas(isPanelVisible ? windowWidth - 320 : windowWidth, windowHeight);
+            background(255);
+            spores = []; 
+        }
+    </script>
+</body>
+</html>
