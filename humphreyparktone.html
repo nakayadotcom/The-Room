@@ -13,7 +13,7 @@
         :root {
             --font-main: "Inter", sans-serif;
             --bg: #ffffff; 
-            --accent: #064e3b; 
+            --accent: #1e293b; 
         }
 
         body { 
@@ -40,7 +40,7 @@
             width: 320px;
             height: 100vh;
             background: var(--bg);
-            border-left: 1px solid rgba(6, 78, 59, 0.1);
+            border-left: 1px solid rgba(30, 41, 59, 0.1);
             padding: 30px;
             overflow-y: auto;
             display: flex;
@@ -58,7 +58,7 @@
         .band-card { 
             margin-bottom: 24px; 
             padding-bottom: 15px;
-            border-bottom: 1px solid rgba(6, 78, 59, 0.05);
+            border-bottom: 1px solid rgba(30, 41, 59, 0.05);
         }
 
         .control-row {
@@ -79,7 +79,7 @@
         input[type=range]::-webkit-slider-runnable-track {
             width: 100%;
             height: 1px;
-            background: rgba(6, 78, 59, 0.2);
+            background: rgba(30, 41, 59, 0.2);
         }
 
         input[type=range]::-webkit-slider-thumb {
@@ -148,7 +148,7 @@
             left: 20px;
             width: 280px;
             background: #fff;
-            border: 1px solid rgba(6, 78, 59, 0.1);
+            border: 1px solid rgba(30, 41, 59, 0.1);
             padding: 20px;
             z-index: 140;
             transition: top 0.5s cubic-bezier(0.16, 1, 0.3, 1);
@@ -198,13 +198,19 @@
             margin-left: 6px;
             animation: pulse 1s infinite;
         }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
     </style>
 </head>
-<body onmousemove="handleMouseMove()">
+<body onmousemove="handleGlobalMouseMove(event)">
 
     <div id="canvas-container">
         <div class="top-nav">
-            <div id="about-trigger" class="nav-item border-b border-[#064e3b] pb-0.5" onclick="toggleAbout()">About</div>
+            <div id="about-trigger" class="nav-item border-b border-[#1e293b] pb-0.5" onclick="toggleAbout()">About</div>
             <div id="pause-trigger" class="nav-item symbol-btn" onclick="togglePause()">
                 <span id="pause-icon">⏸</span>
             </div>
@@ -215,9 +221,9 @@
         </div>
 
         <div id="about-popup">
-            <h2 class="text-[13px] font-bold mb-3 border-b border-[#064e3b] pb-1">Humphrey Emmanuel Park Transmutation</h2>
-            <p class="text-[11px] leading-relaxed font-medium text-[#064e3b]">
-                Visual intensity is coupled to real-time volume. Increased energy causes faster growth, more turbulent movement, and greater stroke weight, allowing the colony to breathe with the music.
+            <h2 class="text-[13px] font-bold mb-3 border-b border-[#1e293b] pb-1">Humphrey Emmanuel Park Transmutation</h2>
+            <p class="text-[11px] leading-relaxed font-medium text-[#1e293b]">
+                Visualizing frequency as a growth process. Fine-lined filaments react to sound energy: earth tones for low frequencies, greens for the mids, and sky blues for the highs.
             </p>
         </div>
 
@@ -227,12 +233,12 @@
         <div id="status-msg">Click Initialize to Start</div>
     </div>
 
-    <div id="controls" class="controls-panel">
-        <h1 class="text-[14px] font-bold mb-6 border-b border-[#064e3b] pb-2 tracking-widest uppercase">Humphrey Emmanuel Park Transmutation</h1>
+    <div id="controls" class="controls-panel" onmouseenter="handlePanelEnter()" onmouseleave="handlePanelLeave()">
+        <h1 class="text-[14px] font-bold mb-6 border-b border-[#1e293b] pb-2 tracking-widest uppercase">Visualizer Controls</h1>
         
         <div id="band-sliders"></div>
         
-        <div class="mt-auto pt-4 border-t border-[#064e3b]/10">
+        <div class="mt-auto pt-4 border-t border-[#1e293b]/10">
             <div class="label-group mb-2">
                 <span class="section-header">Space Decay</span>
                 <span id="reverb-val">8.0s</span>
@@ -249,6 +255,7 @@
         
         let isPanelAvailable = false; 
         let isPanelVisible = false;
+        let isMouseOverPanel = false;
         let hideTimer;
         
         const dMajorFreqs = [
@@ -260,12 +267,13 @@
 
         const notesInOrder = ["D", "E", "F#", "G", "A", "B", "C#"];
 
+        // Names cleaned, tracks slightly compressed for more overlap (range 1.5 to 4.5 instead of 1 to 5)
         const bands = [
-            { name: "Felt", range: [20, 60], type: 'sawtooth', sens: 8.5, vol: 0.55, scaleOffset: 0, color: [4, 52, 40], zone: 'lines' },
-            { name: "Deep", range: [60, 150], type: 'sawtooth', sens: 4.5, vol: 0.35, scaleOffset: 4, color: [6, 78, 59], zone: 'lines' },
-            { name: "Center", range: [150, 600], type: 'sine', sens: 7.0, vol: 0.4, scaleOffset: 10, color: [10, 100, 75], zone: 'core' },
-            { name: "Harmony", range: [600, 3000], type: 'sine', sens: 9.0, vol: 0.3, scaleOffset: 16, color: [15, 120, 90], zone: 'perimeter' },
-            { name: "Air", range: [3000, 16000], type: 'sine', sens: 12.0, vol: 0.2, scaleOffset: 24, color: [25, 150, 120], zone: 'perimeter' }
+            { name: "Air", range: [3000, 16000], type: 'sine', sens: 28.0, vol: 0.25, scaleOffset: 24, color: [56, 189, 248], track: 1.5 },
+            { name: "Harmony", range: [600, 3000], type: 'sine', sens: 10.0, vol: 0.3, scaleOffset: 16, color: [34, 197, 94], track: 2.2 },
+            { name: "Center", range: [150, 600], type: 'sine', sens: 8.0, vol: 0.4, scaleOffset: 10, color: [22, 163, 74], track: 3.0 },
+            { name: "Deep", range: [60, 150], type: 'sawtooth', sens: 6.0, vol: 0.4, scaleOffset: 4, color: [120, 113, 108], track: 3.8 },
+            { name: "Felt", range: [20, 60], type: 'sawtooth', sens: 10.5, vol: 0.6, scaleOffset: 0, color: [68, 64, 60], track: 4.5 }
         ];
 
         let oscillators = []; 
@@ -290,17 +298,23 @@
         function toggleRecord() {
             if (!isStarted) return;
             if (!isRecording) {
+                soundFile = new p5.SoundFile();
                 recorder.record(soundFile);
                 isRecording = true;
                 document.getElementById('record-icon').innerText = "■";
                 document.getElementById('recording-indicator').style.display = "block";
+                document.getElementById('status-msg').innerText = "Recording...";
             } else {
                 recorder.stop();
                 isRecording = false;
                 document.getElementById('record-icon').innerText = "●";
                 document.getElementById('recording-indicator').style.display = "none";
-                saveSound(soundFile, `transmutation-${new Date().getTime()}.wav`);
-                soundFile = new p5.SoundFile();
+                document.getElementById('status-msg').innerText = "Saving...";
+                
+                setTimeout(() => {
+                    saveSound(soundFile, `transmutation-${new Date().getTime()}.wav`);
+                    document.getElementById('status-msg').innerText = "System active";
+                }, 1000);
             }
         }
 
@@ -313,9 +327,7 @@
             reverb = new p5.Reverb();
             
             recorder = new p5.SoundRecorder();
-            recorder.setInput(); 
-            soundFile = new p5.SoundFile();
-
+            
             const sliderContainer = document.getElementById('band-sliders');
             
             bands.forEach((band, i) => {
@@ -352,7 +364,7 @@
                     </div>
                     <div class="control-row">
                         <span class="section-header">Sensitivity</span>
-                        <input type="range" id="sens-${i}" min="0" max="35" step="0.1" value="${band.sens}">
+                        <input type="range" id="sens-${i}" min="0" max="100" step="0.1" value="${band.sens}">
                     </div>
                     <div class="control-row">
                         <span class="section-header">Volume</span>
@@ -383,92 +395,115 @@
                         isStarted = true;
                         document.getElementById('init-audio-overlay').style.display = 'none';
                         document.getElementById('status-msg').innerText = "System active";
+                        
+                        for(let i=0; i<300; i++) {
+                            let bIdx = floor(random(bands.length));
+                            let ty = (height/6) * bands[bIdx].track;
+                            spores.push(new Worm(random(width), ty + random(-20, 20), bands[bIdx].color, 0.5, bIdx));
+                        }
+
                         setTimeout(() => {
                             isPanelAvailable = true;
                             showPanel();
-                        }, 5000);
+                            hideTimer = setTimeout(() => {
+                                if (!isMouseOverPanel) hidePanel();
+                            }, 2000);
+                        }, 10000);
                     });
                 }
             });
         }
 
-        function handleMouseMove() {
+        function handleGlobalMouseMove(e) {
             if (!isStarted || !isPanelAvailable) return;
+            if (!isPanelVisible && (windowWidth - e.clientX < 50)) {
+                showPanel();
+            }
+        }
+
+        function handlePanelEnter() {
+            isMouseOverPanel = true;
             clearTimeout(hideTimer);
-            if (!isPanelVisible) showPanel();
-            hideTimer = setTimeout(() => hidePanel(), 10000);
+        }
+
+        function handlePanelLeave() {
+            isMouseOverPanel = false;
+            if (isPanelAvailable) {
+                clearTimeout(hideTimer);
+                hideTimer = setTimeout(() => {
+                    if (!isMouseOverPanel) hidePanel();
+                }, 2000);
+            }
         }
 
         function showPanel() {
             isPanelVisible = true;
             document.getElementById('controls').classList.add('visible');
-            resizeCanvas(windowWidth - 320, windowHeight);
         }
 
         function hidePanel() {
             isPanelVisible = false;
             document.getElementById('controls').classList.remove('visible');
-            resizeCanvas(windowWidth, windowHeight);
         }
 
-        class Spore {
+        class Worm {
             constructor(x, y, color, intensity, idx) {
                 this.pos = createVector(x, y);
-                // Velocity magnitude now influenced by spawning intensity
-                this.vel = p5.Vector.random2D().mult(random(0.5, 1.5) * (1 + intensity));
-                this.life = 255;
-                this.decay = random(0.4, 1.5);
+                this.prevPos = this.pos.copy();
+                this.vel = p5.Vector.random2D().mult(random(0.1, 0.4));
+                this.life = random(120, 200); // Shorter life for finer texture
+                this.decay = random(0.2, 0.4);
                 this.color = color;
                 this.intensity = intensity;
-                this.noiseOffset = random(1000);
+                this.noiseOffset = random(10000);
                 this.idx = idx;
+                this.targetY = y;
             }
 
             update(currentBandIntensity) {
-                // Update local intensity to react to real-time audio even after spawning
+                this.prevPos = this.pos.copy();
                 this.intensity = lerp(this.intensity, currentBandIntensity, 0.1);
                 
-                // Noise factor increases with volume/intensity
-                let turbulence = map(this.intensity, 0, 1, 0.005, 0.02);
-                let n = noise(this.pos.x * turbulence, this.pos.y * turbulence, frameCount * 0.01 + this.noiseOffset);
-                let angle = n * TWO_PI * 3;
+                let turbulence = 0.003; 
+                let n = noise(this.pos.x * turbulence, this.pos.y * turbulence, frameCount * 0.005 + this.noiseOffset);
+                let angle = n * TWO_PI * 4;
                 
-                // Steering force increases with intensity
-                let steeringForce = map(this.intensity, 0, 1, 0.05, 0.3);
+                let steeringForce = map(this.intensity, 0, 1, 0.01, 0.05);
                 this.vel.add(p5.Vector.fromAngle(angle).mult(steeringForce));
                 
-                // Speed limit increases with intensity
-                this.vel.limit(1 + this.intensity * 4);
+                let yDiff = this.targetY - this.pos.y;
+                this.vel.y += yDiff * 0.015;
+
+                this.vel.limit(0.3 + this.intensity * 1.5);
                 
                 this.pos.add(this.vel);
                 this.life -= this.decay;
             }
 
             draw() {
-                let alphaMult = map(this.idx, 0, 4, 0.35, 0.6);
-                stroke(this.color[0], this.color[1], this.color[2], this.life * alphaMult * (0.2 + this.intensity * 0.8));
+                let alphaBase = map(this.idx, 0, 4, 15, 35);
+                stroke(this.color[0], this.color[1], this.color[2], alphaBase * (0.1 + this.intensity * 2.5));
                 
-                // Stroke weight reacts to real-time intensity
-                let weight = map(this.life, 255, 0, 1.2, 0.1) * (1 + this.intensity * 2.5);
-                strokeWeight(weight);
+                // LOCKED STROKE WEIGHT: thinner lines
+                strokeWeight(0.65);
                 
-                point(this.pos.x, this.pos.y);
+                line(this.prevPos.x, this.prevPos.y, this.pos.x, this.pos.y);
                 
-                // Mutation/Reproduction rate increases with intensity
-                let mutationChance = 0.005 + (this.intensity * 0.02);
-                if (random() < mutationChance && spores.length < 4000) {
-                    spores.push(new Spore(this.pos.x, this.pos.y, this.color, this.intensity * 0.9, this.idx));
+                // More branching as it gets louder to compensate for thinness
+                let mutationChance = 0.005 + (this.intensity * 0.025);
+                if (random() < mutationChance && spores.length < 9000) {
+                    spores.push(new Worm(this.pos.x, this.pos.y, this.color, this.intensity * 0.9, this.idx));
                 }
             }
 
             isDead() {
-                return this.life <= 0 || this.pos.x < -50 || this.pos.x > width + 50 || this.pos.y < -50 || this.pos.y > height + 50;
+                return this.life <= 0 || this.pos.x < -100 || this.pos.x > width + 100;
             }
         }
 
         function draw() {
             push();
-            fill(255, 1.8); 
+            fill(255, 6); // Slightly clearer tail
             noStroke();
             rect(0, 0, width, height);
             pop();
@@ -484,8 +519,7 @@
                 
                 oscillators[i].smoothEnergy = lerp(oscillators[i].smoothEnergy, energy, 0.15);
                 
-                let ampFactor = (i === 0) ? 0.3 : 0.2;
-                let baseAmp = map(oscillators[i].smoothEnergy, 0, 255, 0, ampFactor) * (sens/10) * volMult;
+                let baseAmp = map(oscillators[i].smoothEnergy, 0, 255, 0, 0.25) * (sens/10) * volMult;
                 oscillators[i].main.amp(baseAmp, 0.2);
                 
                 let noteIdx = floor(map(oscillators[i].smoothEnergy, 0, 255, 0, 6.9)); 
@@ -496,34 +530,23 @@
                 document.getElementById(`note-${i}`).innerText = getHarmonizedNote(freqIdx);
 
                 oscillators[i].harmonics[0].freq(fundamental * 2, 0.1); 
-                oscillators[i].harmonics[0].amp(baseAmp * 0.2, 0.2);
+                oscillators[i].harmonics[0].amp(baseAmp * 0.25, 0.2);
                 oscillators[i].harmonics[1].freq(fundamental * 3, 0.1); 
-                oscillators[i].harmonics[1].amp(baseAmp * 0.1, 0.2);
+                oscillators[i].harmonics[1].amp(baseAmp * 0.15, 0.2);
 
-                // Store current intensity for spores to reference
-                oscillators[i].currentIntensity = map(oscillators[i].smoothEnergy, 0, 255, 0, 1) * (sens/10);
+                let visualSensFactor = (band.name === 'Air') ? 3.5 : 1.5; 
+                oscillators[i].currentIntensity = map(oscillators[i].smoothEnergy, 0, 255, 0, 1) * (sens/10) * visualSensFactor;
                 let intensity = oscillators[i].currentIntensity;
                 
-                if (intensity > 0.2 && spores.length < 4000) {
-                    // Seed count significantly scales with intensity
-                    let seedCount = floor(intensity * 5);
-                    for(let s=0; s<seedCount; s++) {
-                        let rx, ry;
-                        
-                        if (band.zone === 'lines') {
-                            rx = random(width * 0.05, width * 0.95);
-                            let lineIdx = floor(random(1, 5));
-                            ry = (height/5) * lineIdx + random(-10 * intensity, 10 * intensity);
-                        } else if (band.zone === 'core') {
-                            rx = width/2 + random(-200 * intensity, 200 * intensity);
-                            ry = height/2 + random(-200 * intensity, 200 * intensity);
-                        } else {
-                            rx = random(width);
-                            let margin = 100 * intensity;
-                            ry = random() > 0.5 ? random(0, margin) : random(height - margin, height);
-                        }
-                        
-                        spores.push(new Spore(rx, ry, band.color, intensity, i));
+                let spawnThreshold = (band.name === 'Air') ? 0.005 : 0.02; 
+                if (intensity > spawnThreshold && spores.length < 9000) {
+                    // Spawn more delicate threads instead of making them thick
+                    let spawnProb = intensity * (band.name === 'Air' ? 2.5 : 1.2); 
+                    if (random() < spawnProb) {
+                        let trackY = (height / 6) * band.track;
+                        let rx = random(width);
+                        let ry = trackY + random(-40, 40); // Wider vertical spread for more overlap
+                        spores.push(new Worm(rx, ry, band.color, intensity, i));
                     }
                 }
             });
@@ -539,19 +562,6 @@
                     spores.splice(i, 1);
                 }
             }
-            
-            drawGraphicScoreOverlay();
-        }
-
-        function drawGraphicScoreOverlay() {
-            push();
-            stroke(6, 78, 59, 12); 
-            strokeWeight(0.5);
-            for(let i=1; i<5; i++) {
-                let y = (height/5) * i;
-                line(40, y, width - 40, y);
-            }
-            pop();
         }
 
         function getHarmonizedNote(idx) {
@@ -561,7 +571,7 @@
         }
 
         function windowResized() {
-            resizeCanvas(isPanelVisible ? windowWidth - 320 : windowWidth, windowHeight);
+            resizeCanvas(windowWidth, windowHeight);
             background(255);
             spores = []; 
         }
